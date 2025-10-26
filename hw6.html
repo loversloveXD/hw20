@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Perimeter Calculator</title>
+    <style>
+        :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;margin:0}
+        body{padding:24px;background:#f6f8fa;color:#0b1220}
+        .card{max-width:720px;margin:0 auto;background:#fff;border-radius:8px;padding:20px;box-shadow:0 6px 18px rgba(11,18,32,0.08)}
+        h1{margin:0 0 12px;font-size:20px}
+        label{display:block;margin:12px 0 6px;font-weight:600}
+        select,input{padding:8px;border:1px solid #d6d9df;border-radius:6px;width:100%;box-sizing:border-box}
+        .row{display:flex;gap:12px}
+        .col{flex:1}
+        .actions{display:flex;gap:8px;margin-top:12px}
+        button{padding:8px 12px;border-radius:6px;border:0;background:#0366d6;color:#fff;cursor:pointer}
+        button.secondary{background:#eef2f7;color:#0b1220;border:1px solid #d6d9df}
+        .result{margin-top:16px;padding:12px;border-radius:6px;background:#f1f5f9}
+        .hint{font-size:13px;color:#444;margin-top:8px}
+        .error{color:#b00020;font-size:13px;margin-top:8px}
+        small{color:#6b7280}
+    </style>
+</head>
+<body>
+    <main class="card" role="main">
+        <h1>Perimeter Calculator</h1>
+
+        <label for="shape">Shape</label>
+        <select id="shape" aria-label="Choose shape">
+            <option value="square">Square</option>
+            <option value="rectangle">Rectangle</option>
+            <option value="circle">Circle</option>
+            <option value="triangle">Triangle</option>
+            <option value="regular">Regular polygon</option>
+            <option value="ellipse">Ellipse (approx)</option>
+        </select>
+
+        <form id="inputs" aria-live="polite" autocomplete="off" novalidate>
+            <!-- dynamic inputs inserted here -->
+        </form>
+
+        <div class="actions">
+            <button id="calc">Calculate</button>
+            <button type="button" id="reset" class="secondary">Reset</button>
+        </div>
+
+        <div id="output" class="result" aria-atomic="true" hidden>
+            <div id="value"></div>
+            <div id="explain" class="hint"></div>
+        </div>
+
+        <div id="err" class="error" hidden></div>
+    </main>
+
+    <script>
+        (function(){
+            // Helpers
+            const qs = id => document.getElementById(id);
+            const shapeSel = qs('shape');
+            const inputsForm = qs('inputs');
+            const calcBtn = qs('calc');
+            const resetBtn = qs('reset');
+            const output = qs('output');
+            const valueEl = qs('value');
+            const explainEl = qs('explain');
+            const errEl = qs('err');
+
+            function clearOutput(){
+                output.hidden = true;
+                errEl.hidden = true;
+                errEl.textContent = '';
+                valueEl.textContent = '';
+                explainEl.textContent = '';
+            }
+
+            function setError(msg){
+                errEl.hidden = false;
+                errEl.textContent = msg;
+                output.hidden = true;
+            }
+
+            function numberInput(id, label, placeholder){
+                const wrapper = document.createElement('div');
+                const lab = document.createElement('label');
+                lab.htmlFor = id;
+                lab.textContent = label;
+                const inp = document.createElement('input');
+                inp.type = 'number';
+                inp.step = 'any';
+                inp.min = '0';
+                inp.id = id;
+                inp.placeholder = placeholder || '';
+                wrapper.appendChild(lab);
+                wrapper.appendChild(inp);
+                return wrapper;
+            }
+
+            function intInput(id, label, min){
+                const wrapper = numberInput(id,label);
+                const inp = wrapper.querySelector('input');
+                inp.step = '1';
+                if(min !== undefined) inp.min = String(min);
+                return wrapper;
+            }
+
+            function renderInputs(shape){
+                inputsForm.innerHTML = '';
+                clearOutput();
+                if(shape === 'square'){
+                    inputsForm.appendChild(numberInput('side','Side length'));
+                    inputsForm.appendChild(document.createElement('small')).textContent = 'Perimeter = 4 × side';
+                } else if(shape === 'rectangle'){
+                    const row = document.createElement('div'); row.className='row';
+                    const c1 = document.createElement('div'); c1.className='col';
+                    const c2 = document.createElement('div'); c2.className='col';
+                    c1.appendChild(numberInput('width','Width')); c2.appendChild(numberInput('height','Height'));
+                    row.appendChild(c1); row.appendChild(c2);
+                    inputsForm.appendChild(row);
+                    inputsForm.appendChild(document.createElement('small')).textContent = 'Perimeter = 2 × (width + height)';
+                } else if(shape === 'circle'){
+                    inputsForm.appendChild(numberInput('radius','Radius'));
+                    inputsForm.appendChild(document.createElement('small')).textContent = 'Perimeter (circumference) = 2 × π × radius';
+                } else if(shape === 'triangle'){
+                    // allow either three sides or equilateral
+                    const selWrap = document.createElement('div');
+                    const lab = document.createElement('label'); lab.textContent = 'Mode';
+                    const sel = document.createElement('select'); sel.id='triMode';
+                    sel.innerHTML = '<option value="equilateral">Equilateral</option><option value="scalene">Three sides</option>';
+                    selWrap.appendChild(lab); selWrap.appendChild(sel);
+                    inputsForm.appendChild(selWrap);
+                    const equ = document.createElement('div'); equ.id='triEqu';
+                    equ.appendChild(numberInput('t_side','Side length'));
+                    const scal = document.createElement('div'); scal.id='triSca'; scal.style.display='none';
+                    const row = document.createElement('div'); row.className='row';
+                    const a = document.createElement('div'); a.className='col';
+                    const b = document.createElement('div'); b.className='col';
+                    a.appendChild(numberInput('a','Side a')); b.appendChild(numberInput('b','Side b'));
+                    row.appendChild(a); row.appendChild(b);
+                    scal.appendChild(row);
+                    scal.appendChild(numberInput('c','Side c'));
+                    inputsForm.appendChild(equ);
+                    inputsForm.appendChild(scal);
+                    inputsForm.appendChild(document.createElement('small')).textContent = 'Perimeter = sum of the three side lengths';
+                    sel.addEventListener('change', ()=> {
+                        const mode = sel.value;
+                        equ.style.display = mode==='equilateral'?'block':'none';
+                        scal.style.display = mode==='scalene'?'block':'none';
+                    });
+                } else if(shape === 'regular'){
+                    const row = document.createElement('div'); row.className='row';
+                    const ncol = document.createElement('div'); ncol.className='col';
+                    const scol = document.createElement('div'); scol.className='col';
+                    ncol.appendChild(intInput('n','Number of sides',3));
+                    scol.appendChild(numberInput('s','Side length'));
+                    row.appendChild(ncol); row.appendChild(scol);
+                    inputsForm.appendChild(row);
+                    inputsForm.appendChild(document.createElement('small')).textContent = 'Perimeter = n × side';
+                } else if(shape === 'ellipse'){
+                    const row = document.createElement('div'); row.className='row';
+                    const a = document.createElement('div'); a.className='col';
+                    const b = document.createElement('div'); b.className='col';
+                    a.appendChild(numberInput('a','Semi-major axis a'));
+                    b.appendChild(numberInput('b','Semi-minor axis b'));
+                    row.appendChild(a); row.appendChild(b);
+                    inputsForm.appendChild(row);
+                    inputsForm.appendChild(document.createElement('small')).textContent = 'Perimeter is approximate; uses Ramanujan formula';
+                }
+            }
+
+            function parseVal(id){
+                const el = qs(id);
+                if(!el) return NaN;
+                return parseFloat(el.value);
+            }
+
+            function calcPerimeter(shape){
+                if(shape === 'square'){
+                    const s = parseVal('side');
+                    if(!(s>0)) throw 'Enter a positive side length.';
+                    return {value: 4*s, explain:`4 × ${s}`};
+                }
+                if(shape === 'rectangle'){
+                    const w = parseVal('width'), h = parseVal('height');
+                    if(!(w>0 && h>0)) throw 'Enter positive width and height.';
+                    return {value: 2*(w+h), explain:`2 × (${w} + ${h})`};
+                }
+                if(shape === 'circle'){
+                    const r = parseVal('radius');
+                    if(!(r>0)) throw 'Enter a positive radius.';
+                    return {value: 2*Math.PI*r, explain:`2 × π × ${r}`};
+                }
+                if(shape === 'triangle'){
+                    const mode = qs('triMode')?qs('triMode').value:'equilateral';
+                    if(mode === 'equilateral'){
+                        const s = parseVal('t_side');
+                        if(!(s>0)) throw 'Enter a positive side length.';
+                        return {value: 3*s, explain:`3 × ${s}`};
+                    } else {
+                        const a = parseVal('a'), b = parseVal('b'), c = parseVal('c');
+                        if(!(a>0 && b>0 && c>0)) throw 'Enter all three positive side lengths.';
+                        return {value: a+b+c, explain:`${a} + ${b} + ${c}`};
+                    }
+                }
+                if(shape === 'regular'){
+                    const n = parseInt(qs('n').value,10), s = parseVal('s');
+                    if(!(Number.isInteger(n) && n>=3)) throw 'Number of sides must be an integer ≥ 3.';
+                    if(!(s>0)) throw 'Enter a positive side length.';
+                    return {value: n*s, explain:`${n} × ${s}`};
+                }
+                if(shape === 'ellipse'){
+                    const a = parseVal('a'), b = parseVal('b');
+                    if(!(a>0 && b>0)) throw 'Enter positive semi-axes a and b.';
+                    // Ramanujan approximation
+                    const h = Math.pow((a-b),2) / Math.pow((a+b),2);
+                    const perimeter = Math.PI*(a+b)*(1 + (3*h)/(10 + Math.sqrt(4 - 3*h)));
+                    return {value: perimeter, explain:`Ramanujan approx with a=${a}, b=${b}`};
+                }
+                throw 'Unsupported shape';
+            }
+
+            // Initial render
+            renderInputs(shapeSel.value);
+
+            shapeSel.addEventListener('change', ()=> renderInputs(shapeSel.value));
+
+            calcBtn.addEventListener('click', (e)=>{
+                e.preventDefault();
+                clearOutput();
+                try {
+                    const res = calcPerimeter(shapeSel.value);
+                    valueEl.textContent = 'Perimeter: ' + (Number.isFinite(res.value) ? res.value.toFixed(4) : String(res.value));
+                    explainEl.textContent = res.explain || '';
+                    output.hidden = false;
+                } catch(err){
+                    setError(String(err));
+                }
+            });
+
+            resetBtn.addEventListener('click', ()=>{
+                inputsForm.reset();
+                shapeSel.value = 'square';
+                renderInputs(shapeSel.value);
+                clearOutput();
+            });
+
+            // allow Enter to calculate when focusing an input
+            inputsForm.addEventListener('keydown', (ev)=>{
+                if(ev.key === 'Enter'){
+                    ev.preventDefault();
+                    calcBtn.click();
+                }
+            });
+        }());
+    </script>
+</body>
+</html>
